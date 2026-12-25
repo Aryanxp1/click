@@ -2,6 +2,9 @@
 
 Unreleased
 
+- Include the resolved environment variable in option error messages when
+  `show_envvar` and `auto_envvar_prefix` are set. {issue}`3914`
+
 - The old parser, deprecated in 8.2, is removed. {meth}`Command.parse_args`
   parses arguments directly. {issue}`2205`
 

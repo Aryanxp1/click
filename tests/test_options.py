@@ -1280,6 +1280,59 @@ def test_missing_envvar(runner):
 
 
 @pytest.mark.parametrize(
+    ("envvar", "allow_from_autoenv", "show_envvar", "expected"),
+    [
+        (None, True, True, "'--port' (env var: 'APP_PORT')"),
+        (None, False, True, "'--port'"),
+        (None, True, False, "'--port'"),
+        ("CUSTOM_PORT", True, True, "'--port' (env var: 'CUSTOM_PORT')"),
+        (["FIRST", "SECOND"], True, True, "'--port' (env var: 'FIRST', 'SECOND')"),
+    ],
+)
+def test_missing_auto_envvar(runner, envvar, allow_from_autoenv, show_envvar, expected):
+    option = click.Option(
+        ["--port"],
+        envvar=envvar,
+        allow_from_autoenv=allow_from_autoenv,
+        show_envvar=show_envvar,
+        required=True,
+    )
+    cli = click.Command("cli", params=[option])
+    result = runner.invoke(cli, [], auto_envvar_prefix="APP", env={"APP_PORT": None})
+    assert result.exit_code == 2
+    assert f"Error: Missing option {expected}." in result.output
+
+
+def test_invalid_auto_envvar(runner):
+    @click.command()
+    @click.option("--port", type=int, show_envvar=True)
+    def cli(port):
+        pass
+
+    result = runner.invoke(cli, [], auto_envvar_prefix="APP", env={"APP_PORT": "bad"})
+    assert result.exit_code == 2
+    assert "Invalid value for '--port' (env var: 'APP_PORT')" in result.output
+
+
+def test_nested_auto_envvar_hint(runner):
+    @click.group(context_settings={"auto_envvar_prefix": "my-app"})
+    def cli():
+        pass
+
+    @cli.command()
+    @click.option("--port", required=True, show_envvar=True)
+    def serve(port):
+        pass
+
+    help_result = runner.invoke(cli, ["serve", "--help"])
+    missing_result = runner.invoke(cli, ["serve"], env={"MY_APP_SERVE_PORT": None})
+    assert help_result.exit_code == 0
+    assert "env var: MY_APP_SERVE_PORT" in help_result.output
+    assert missing_result.exit_code == 2
+    assert "'--port' (env var: 'MY_APP_SERVE_PORT')" in missing_result.output
+
+
+@pytest.mark.parametrize(
     ("envvar", "expected"),
     [
         ("UNITS", "'--units' (env var: 'UNITS')"),
