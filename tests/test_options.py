@@ -3897,3 +3897,17 @@ def test_flag_value_on_option_with_zero_or_one_args(flag_type, args, expect_outp
     result = runner.invoke(cmd, args)
     assert result.exit_code == 0
     assert result.output == expect_output
+
+
+@pytest.mark.parametrize("show_envvar", [False, True])
+def test_missing_auto_envvar_hint(runner, show_envvar):
+    cli = click.Command(
+        "cli",
+        params=[click.Option(["--port"], show_envvar=show_envvar, required=True)],
+    )
+    result = runner.invoke(cli, auto_envvar_prefix="MYAPP")
+    assert result.exit_code == 2
+    if show_envvar:
+        assert "Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+    else:
+        assert "Missing option '--port'." in result.output
